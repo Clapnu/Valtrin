@@ -425,7 +425,7 @@ public final class ServerTests {
 
             // the picture
             java.util.List<AuctionImage.Card> cards = new java.util.ArrayList<>();
-            cards.add(new AuctionImage.Card("Heroic Spirit Sceptre", "LEGENDARY", 5, 0, 13_010_000L, 1, "→ Matin007s", 0, true));
+            cards.add(new AuctionImage.Card("Heroic Spirit Sceptre", "LEGENDARY", 5, 0, 13_010_000L, 1, "→ BuyerOne", 0, true));
             cards.add(new AuctionImage.Card("Hyperion", "LEGENDARY", 5, 3, 820_000_000L, 1, "47m left", 2, false));
             cards.add(new AuctionImage.Card("Builder's Wand", "LEGENDARY", 0, 0, 15_000_000L, 6, "13d 0h left", 0, false));
             byte[] png = AuctionImage.render("Clapnu", "Updated just now · page 1 / 1", 4, 1, 13_010_000L, cards);
@@ -458,7 +458,7 @@ public final class ServerTests {
             try {
                 String sb = "http://127.0.0.1:" + stub.getAddress().getPort();
                 NotifyStore ns = new NotifyStore(dir.resolve("aucfg/links.tsv"));
-                AuctionCommands ac = new AuctionCommands(as, "tok.en.value-0123456789abcdefghij", ix, ns, u -> java.util.Map.of("22222222222222222222222222222222", "Matin007s"), sb, sb);
+                AuctionCommands ac = new AuctionCommands(as, "tok.en.value-0123456789abcdefghij", ix, ns, u -> java.util.Map.of("22222222222222222222222222222222", "BuyerOne"), sb, sb);
                 ac.checkImage();
                 String ixTok = "abcdefghijklmnopqrstuvwxyz0123456789";
                 java.util.function.BiFunction<String, String, String> cmd = (name, opts) -> "{\"type\":2,\"id\":\"987654321098765432\",\"token\":\"" + ixTok + "\",\"member\":{\"user\":{\"id\":\"777777777777777777\"}},\"data\":{\"name\":\"" + name + "\"" + (opts == null ? "" : ",\"options\":" + opts) + "}}";
@@ -524,7 +524,7 @@ public final class ServerTests {
                 seen.clear();
                 ix.addSale(new AuctionIndex.Sale("s9", SELLER, PROF_A, "22222222222222222222222222222222", "Hyperion", "LEGENDARY", 5, 3, 820_000_000L, nowMs));
                 check("auctions DM: a sale sends the owner one DM with the item, price and buyer",
-                    waitFor(seen, "820,000,000") && seen.stream().anyMatch(x -> x.startsWith("POST /channels/555555555555555555/messages") && x.contains("Hyperion") && x.contains("Matin007s") && x.contains("nt:off")));
+                    waitFor(seen, "820,000,000") && seen.stream().anyMatch(x -> x.startsWith("POST /channels/555555555555555555/messages") && x.contains("Hyperion") && x.contains("BuyerOne") && x.contains("nt:off")));
                 seen.clear();
                 ix.addSale(new AuctionIndex.Sale("s9b", SELLER, PROF_A, "", "[Click me](https://evil.example)", "RARE", 0, 0, 1_000L, nowMs));
                 check("auctions DM: a hostile item name is not a link in the DM", waitFor(seen, "Click me") && seen.stream().noneMatch(x -> x.contains("](") || x.contains("https://evil")));

@@ -53,12 +53,21 @@ public final class ServerMain {
         VolumeTracker volume = new VolumeTracker();
         volume.load();
         FlipEngine engine = new FlipEngine(volume, sink);
+        // Long Bazaar history for market-pattern analysis. It only reads the Bazaar data the engine loads anyway.
+        final BazaarRecorder bazaarHistory = settings.recordBazaar
+                ? new BazaarRecorder(home.resolve("ValtrinData").resolve("bazaar-history"), settings.bazaarHistoryMaxMb * 1024L * 1024L)
+                : null;
+        if (bazaarHistory != null) Pricing.bazaarTap = root -> bazaarHistory.accept(root, System.currentTimeMillis());
         engine.start();
         Api api = new Api(settings, keys, sink, invites, home.resolve("config"));
         CraftFlips crafts = new CraftFlips(home.resolve("ValtrinData"));
         api.setCrafts(crafts);
         api.setStats(new StatsStore(home.resolve("ValtrinData")));
+        final RangeStats ranges = settings.rangeSummaries
+                ? new RangeStats(home.resolve("ValtrinData").resolve("sales"), home.resolve("ValtrinData").resolve("range-days")) : null;
+        if (ranges != null) api.setRanges(ranges);
         crafts.start();
+        if (ranges != null) ranges.start();
         api.start();
         Log.LOGGER.info("Keys: {} | free delay {} s | premium {}", keys.count(), settings.freeDelayMs / 1000,
                 settings.premiumEnabled ? "ENABLED" : "off (premium keys get the free delay)");
@@ -89,7 +98,8 @@ public final class ServerMain {
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             Log.LOGGER.info("Valtrin server stopping");
-            try { api.stop(); crafts.stop(); engine.stop(); } catch (Throwable ignored) {}
+            try { api.stop(); crafts.stop(); engine.stop(); if (ranges != null) ranges.stop(); } catch (Throwable ignored) {}
+            if (bazaarHistory != null) bazaarHistory.close();
         }, "valtrin-shutdown"));
 
         Thread.currentThread().join();

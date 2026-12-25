@@ -2,6 +2,15 @@
 
 Each release in short. Full notes are on the Modrinth page.
 
+## Unreleased (December 2026, source only)
+
+- Server: new Investing page feed (`/v1/range`, premium keys): past price ranges per item, daily or by weekday, built from the sold-auction history. It describes the past only and predicts nothing
+- Server: new hourly Bazaar history recorder
+- Server: the Investing summaries are gentle on a small machine (start 30 minutes after boot, one day every 15 minutes, skipped when Java has under 250 MB free) and can be switched off with `rangeSummaries=false`
+- Premium is free for everyone until the New Year; nothing was ever sold. Development has stopped (see the README). The mod is unchanged
+- Docs: README, SECURITY.md, DATA_SOURCES.md and the server README corrected to match; the live project page and terms text no longer say a paid option is planned
+- Tests: removed a real player's name from a server test
+
 ## 23.10.2
 
 - Faster alerts: an alert now shows in chat on the next frame instead of waiting for the next game tick (up to 50 ms sooner)
@@ -118,7 +127,7 @@ Each release in short. Full notes are on the Modrinth page.
 
 - Docs: README rewritten for everything added since 23.6 (commands, presets, quiet hours, session and export)
 - Tests: 17 new checks for coin parsing, compact numbers and sell-time text (95 total, including a 20,000-string fuzz of the input checks)
-- Docs: new DESIGN_NOTES.md explaining how flip detection, pricing and sell-time estimates work
+- Docs: new DESIGN_NOTES.md explaining how flip detection, pricing and sell-time estimates work (kept private; it is not in this repository)
 
 ## 23.7.5
 - **Quiet hours**: no alert sounds during hours you choose (default off, 23 to 7 when enabled), alerts still show. In settings and `/flip set quiet|quietfrom|quietuntil`.

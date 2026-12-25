@@ -31,9 +31,11 @@ final class Api {
     private final KeyStore keys;
     private final Hub hub;
     private volatile CraftFlips crafts;
+    private volatile RangeStats ranges;
     private volatile StatsStore statsStore;
 
     void setStats(StatsStore s) { this.statsStore = s; }
+    void setRanges(RangeStats r) { this.ranges = r; }
 
     void setCrafts(CraftFlips c) { this.crafts = c; }
     private final InviteStore invites;
@@ -123,7 +125,7 @@ final class Api {
                 else discord.callback(ex);
                 return;
             }
-            if ("OPTIONS".equals(ex.getRequestMethod()) && ("/v1/flips".equals(first) || "/v1/craft".equals(first) || "/v1/stats".equals(first))) {
+            if ("OPTIONS".equals(ex.getRequestMethod()) && ("/v1/flips".equals(first) || "/v1/craft".equals(first) || "/v1/range".equals(first) || "/v1/stats".equals(first))) {
                 preflight(ex);
                 return;
             }
@@ -163,6 +165,13 @@ final class Api {
                         return;
                     }
                     craft(ex, entry);
+                }
+                case "/v1/range" -> {
+                    if (!takeToken(entry.hash())) {
+                        reply(ex, 429, "slow down");
+                        return;
+                    }
+                    range(ex, entry);
                 }
                 case "/v1/stats" -> {
                     if (!takeToken(entry.hash())) {
@@ -226,6 +235,31 @@ final class Api {
         h.set("Cache-Control", "no-store");
         h.set("X-Content-Type-Options", "nosniff");
         ex.sendResponseHeaders(200, data.length);
+        try (OutputStream o = ex.getResponseBody()) {
+            o.write(data);
+        }
+        ex.close();
+    }
+
+    /**
+     * GET /v1/range?mode=day&days=7 or ?mode=week: typical lows and highs of auction-house items (the Investing page).
+     * Premium keys only (and only while premium is switched on). Read-only: it answers from small daily summaries.
+     */
+    private void range(HttpExchange ex, KeyStore.Entry entry) throws IOException {
+        boolean allowed = entry.tier() == KeyStore.Tier.PREMIUM && cfg.premiumEnabled;
+        Map<String, String> q = query(ex);
+        String mode = "week".equals(q.get("mode")) ? "week" : "day";
+        int days = 7;
+        try { days = Integer.parseInt(q.getOrDefault("days", "7").trim()); } catch (NumberFormatException ignored) { /* default */ }
+        RangeStats rs = ranges;
+        String body = allowed ? (rs == null ? "{\"rows\":[]}" : rs.json(mode, days, System.currentTimeMillis())) : "{\"error\":\"premium\"}";
+        byte[] data = body.getBytes(StandardCharsets.UTF_8);
+        var h = ex.getResponseHeaders();
+        if (allowedOrigin(ex)) corsHeaders(ex);
+        h.set("Content-Type", "application/json; charset=utf-8");
+        h.set("Cache-Control", "no-store");
+        h.set("X-Content-Type-Options", "nosniff");
+        ex.sendResponseHeaders(allowed ? 200 : 403, data.length);
         try (OutputStream o = ex.getResponseBody()) {
             o.write(data);
         }

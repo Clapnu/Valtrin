@@ -2,6 +2,8 @@
 
 **Auction House flip alerts for Hypixel SkyBlock. Alerts only, never automated.**
 
+> **Status (December 2026): development has stopped.** Nothing was ever sold. Premium (no delay) was never offered because it does not fit Hypixel's rules, so it is free for everyone until the New Year. The public Valtrin server (api.valtrin.app) is expected to close after that; the mod keeps working on its own without it. The source stays public to read, under the license below.
+
 Valtrin is a client-side Fabric mod that watches Hypixel's public auction data and tells you in chat when a listing is worth buying. One compact line per flip, with the profit, the margin and a confidence rating. You click the alert and buy the item yourself.
 
 ```
@@ -19,7 +21,7 @@ Valtrin is built by one person (Clapnu) who does not write code by hand. Claude,
 ## Principles
 
 - **Alerts and tooltips only.** Valtrin never buys, bids, clicks in a menu or sends a command for you. Every purchase is your own action.
-- **No Hypixel API key.** It reads Hypixel's public auction endpoints only. The optional Valtrin server uses its own free access key.
+- **No Hypixel API key.** It reads Hypixel's public auction endpoints only. The optional Valtrin server needs no Hypixel key either; mods connect to it with a Valtrin access key (free).
 - **Client-side.** Nothing to install on a server. Your settings and data stay on your computer, unless you turn on the optional server features (alerts from the server, shared sales, Flip Stats sharing), which are off by default.
 
 ## Features
@@ -140,7 +142,7 @@ src/main/resources/          sounds, language files, fabric.mod.json
 
 ## Server
 
-`server/` holds the Valtrin server: the same engine as the mod, run without Minecraft. It reads public Hypixel data once and streams flip alerts to mods that connect with an access key (free keys with a delay, premium keys without once enabled). The mod can optionally use it (Settings, Advanced, "Alerts from the server"). `server/build.sh` builds it, and `server/README.txt` explains the settings, keys and tests. It is not part of the mod jar.
+`server/` holds the Valtrin server: the same engine as the mod, run without Minecraft. It reads public Hypixel data once and streams flip alerts to mods that connect with an access key (free keys get a 7 second delay; premium keys get none while `premiumEnabled=true`, which is on until the New Year with nothing charged, see Status above). The mod can optionally use it (Settings, Advanced, "Alerts from the server"). `server/build.sh` builds it, and `server/README.txt` explains the settings, keys and tests. It is not part of the mod jar.
 
 ## License
 

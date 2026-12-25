@@ -87,8 +87,16 @@ final class Pricing {
             bazaarWeek = week;
             bazaarAt = Clock.now();
             history.record(both, bazaarAt);
+            // Optional listener (only the server sets it): gets the raw Bazaar answer after the prices above are already set.
+            java.util.function.Consumer<JsonObject> tap = bazaarTap;
+            if (tap != null) {
+                try { tap.accept(root); } catch (Throwable ignored) { /* a listener must never affect pricing */ }
+            }
         }
     }
+
+    /** Receives each Bazaar answer after it has been loaded. Null in the mod; the server uses it to record the history. */
+    static volatile java.util.function.Consumer<JsonObject> bazaarTap = null;
 
     private static volatile Map<String, String> itemNames = new HashMap<>();
 

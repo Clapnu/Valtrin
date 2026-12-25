@@ -16,6 +16,8 @@ final class ServerSettings {
     final long freeDelayMs;
     /** Premium keys get no delay only when this is true. Leave false until Hypixel has approved selling. */
     final boolean premiumEnabled;
+    /** The Investing page's background summaries of past sales. false = never started (the page then shows nothing). */
+    final boolean rangeSummaries;
     final int maxSessions;
     final int maxFailsPerMinute;
     /** Public https address of this server, e.g. https://api.valtrin.app (needed for "Sign in with Discord"). */
@@ -39,12 +41,17 @@ final class ServerSettings {
     final boolean discordBotOnline;
     /** Most keys one client address can make through /redeem per day. */
     final int redeemPerAddressPerDay;
+    /** Keep an hourly history of every Bazaar product (public data, no extra requests) for market-pattern analysis. */
+    final boolean recordBazaar;
+    /** Size limit of that history folder in MB; the oldest days are deleted first when it is passed. */
+    final int bazaarHistoryMaxMb;
 
     private ServerSettings(Properties p) {
         bind = p.getProperty("bind", "127.0.0.1").trim();
         port = intIn(p, "port", 8080, 1, 65535);
         freeDelayMs = intIn(p, "freeDelaySeconds", 7, 0, 3600) * 1000L;
         premiumEnabled = Boolean.parseBoolean(p.getProperty("premiumEnabled", "false").trim());
+        rangeSummaries = Boolean.parseBoolean(p.getProperty("rangeSummaries", "true").trim());
         maxSessions = intIn(p, "maxSessions", 300, 1, 5000);
         maxFailsPerMinute = intIn(p, "maxFailsPerMinute", 20, 1, 10_000);
         publicUrl = p.getProperty("publicUrl", "").trim().replaceAll("/+$", "");
@@ -62,6 +69,8 @@ final class ServerSettings {
         redeemEnabled = Boolean.parseBoolean(p.getProperty("redeemEnabled", "true").trim());
         discordBotOnline = Boolean.parseBoolean(p.getProperty("discordBotOnline", "true").trim());
         redeemPerAddressPerDay = intIn(p, "redeemPerAddressPerDay", 5, 1, 1000);
+        recordBazaar = Boolean.parseBoolean(p.getProperty("recordBazaar", "true").trim());
+        bazaarHistoryMaxMb = intIn(p, "bazaarHistoryMaxMb", 2048, 50, 100_000);
     }
 
     private static int intIn(Properties p, String k, int def, int min, int max) {
@@ -94,6 +103,8 @@ final class ServerSettings {
                         freeDelaySeconds=7
                         # Premium keys get 0 delay only when this is true. Nothing is sold until it fits the rules of Hypixel and Mojang.
                         premiumEnabled=false
+                        # Investing page: summarise old sales in the background, gently (one day every 15 minutes). false = off.
+                        rangeSummaries=true
                         maxSessions=300
                         maxFailsPerMinute=20
                         # Invite-code page (https://your-domain/redeem) and how many keys one address may make per day.
@@ -117,6 +128,10 @@ final class ServerSettings {
                         discordBotOnline=true
                         discordMinAccountDays=7
                         redeemPerAddressPerDay=5
+                        # Keep an hourly history of every Bazaar product (public data, no extra requests to Hypixel).
+                        # Saved in ValtrinData/bazaar-history; when it passes this size in MB the oldest days are deleted.
+                        recordBazaar=true
+                        bazaarHistoryMaxMb=2048
                         """);
             } catch (IOException ignored) { /* defaults are fine */ }
         }

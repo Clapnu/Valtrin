@@ -11,20 +11,29 @@ Web interface (all need the header  X-Key: <access key>; GET, except where noted
     /v1/time        the server clock in ms (plain number), for /flip ping and /flip timing in the mod
     /v1/flips       recent flips as JSON for the website (needs X-Key, delay and history follow the plan, no seller names; browser access only from siteOrigin)
     /v1/craft       crafts that currently look profitable, as JSON for the website (premium keys only, same browser rule as /v1/flips)
+    /v1/range       Investing page: past price ranges per item (premium keys only, same browser rule), see below
     /v1/stats       completed flips a player chose to share from the mod (premium keys only): POST from the mod, GET and DELETE from the website
     /sales, /coverage    the sold-auction history the mods use for pricing (same as the old recorder)
+
+Investing page: GET /v1/range?mode=day&days=1|3|7|14|30 or mode=week (premium keys only, like /v1/craft). It is built from the sold-auction
+history. Every finished day is summarised once into ValtrinData/range-days/yyyy-MM-dd.tsv (about 1 MB a day; deleting them is safe, they are
+rebuilt). Unusual sales are ignored; "low" and "high" are the typical 10th and 90th percentile of a day's sales. The weekly view needs at
+least 14 days of history for an item. It describes past prices only and predicts nothing. It is deliberately gentle (the server is small): it
+starts 30 minutes after boot, summarises ONE day every 15 minutes, pauses between files, and skips a run when less than 250 MB of the Java heap
+is free. Set rangeSummaries=false to switch it off (add the line if your file does not have it; restart the service).
 
 Settings: config/valtrin-server.properties (made on first start, inside the data folder given by -Duser.home):
     bind=127.0.0.1          keep this when Caddy (HTTPS) is in front
     port=8080
     freeDelaySeconds=7      delay for FREE keys
-    premiumEnabled=false    premium keys get no delay ONLY when this is true; leave false until selling fits the rules of Hypixel and Mojang
+    premiumEnabled=false    premium keys get no delay ONLY when this is true. Nothing is sold: it does not fit Hypixel's rules, so do not charge for it
+    rangeSummaries=true     the Investing page's background summaries; false switches them off completely (restart to apply)
     maxSessions=300
     maxFailsPerMinute=20    wrong-key attempts per address before it is blocked for the rest of the minute
 
 Access keys (a key is shown once; only its hash is stored, in config/keys.tsv):
     java -Duser.home=/home/valtrin/valtrin-data -jar valtrin-server.jar keys add free  "friend-name"
-    java -Duser.home=/home/valtrin/valtrin-data -jar valtrin-server.jar keys add premium "customer-name"
+    java -Duser.home=/home/valtrin/valtrin-data -jar valtrin-server.jar keys add premium "person-name"
     java -Duser.home=/home/valtrin/valtrin-data -jar valtrin-server.jar keys list
     java -Duser.home=/home/valtrin/valtrin-data -jar valtrin-server.jar keys revoke "friend-name"
 Sign in with Discord (automatic keys, recommended). One-time setup:

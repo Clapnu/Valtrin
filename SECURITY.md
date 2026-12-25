@@ -1,6 +1,6 @@
 # Valtrin: Security Review
 
-**Version reviewed:** 23.7.10 in full; 23.9.0 adds the server program and the mod's optional server connection, reviewed in section 9; 23.9.7 adds server-side auction commands and tooltip fixes, read through by the author with AI assistance in section 12 · **Scope:** the Valtrin client mod and the server program in `server/` · **Method:** source review (AI-assisted reading, author-directed), then fixes and hostile-input tests
+**Version reviewed:** 23.7.10 in full; 23.9.0 adds the server program and the mod's optional server connection, reviewed in section 9; 23.9.7 adds server-side auction commands and tooltip fixes, read through by the author with AI assistance in section 12; the December 2026 server additions (Bazaar history, Investing page, gentle summaries, free premium) in section 13 · **Scope:** the Valtrin client mod and the server program in `server/` · **Method:** source review (AI-assisted reading, author-directed), then fixes and hostile-input tests
 
 **Made with AI:** the code and this review were produced with AI assistance (Claude) and directed by the author, who does not write code by hand. Nothing here is an independent audit.
 
@@ -63,7 +63,7 @@ Java 25, one third-party library (Gson, which Minecraft already ships).
 
 ## 6. Tests
 
-`tools/securitytests` contains hostile-input tests, run against the compiled mod classes. **Result: 140 passed, 0 failed (23.9.7).**
+`tools/securitytests` contains hostile-input tests, run against the compiled mod classes. **Result: 140 passed, 0 failed (23.9.7).** The server has its own test programs in `server/test/`. In December 2026 the main one passed 190 of 191 checks; the one miss is `auctions links: the file is private to the server's user`. It fails the same way on the code before the December additions and its cause is not yet known, so the privacy of the Discord links file is unconfirmed where it fails. The Investing maths test passed 38 of 38 and the Bazaar recorder test 21 of 21.
 
 They cover path-like and newline-containing IDs, username and URL validation, fake and oversized chat lines, trade lines, about 9,000 random or truncated item blobs, 100,000-level nesting, a list claiming 2 billion entries, a decompression bomb, negative array sizes and out-of-range settings.
 
@@ -75,6 +75,10 @@ They cover path-like and newline-containing IDs, username and URL validation, fa
 - **Shared-server data is not signed.** Valtrin trusts the server you configure to send valid data, and validates it only by parsing it.
 - **The tests are not wired into the build.** They run by hand.
 
+## 8. Reporting a vulnerability
+
+See section 14 at the end of this file.
+
 ## 9. Server program and the mod's server connection (23.9.0)
 
 Reviewed by the author with AI assistance; not audited by an outside party. Tested with 36 extra mod-side checks (`SecurityTests`) and 79 end-to-end checks against a real local server (`server/test/ServerTests.java`).
@@ -82,6 +86,8 @@ Reviewed by the author with AI assistance; not audited by an outside party. Test
 **Website feed.** `/v1/flips` is read-only JSON for the Valtrin website. It needs a valid key, takes a token from that key's rate bucket, and follows the key's plan for delay and history. It leaves out seller names. Browsers may read it only from the one address in the `siteOrigin` setting (CORS), and the website keeps the key in the browser tab only (sessionStorage), sending it only to api.valtrin.app.
 
 **Craft Flips feed.** `/v1/craft` is read-only JSON, premium keys only, with the same key check, rate limit and browser rule as `/v1/flips`. The server downloads the NotEnoughUpdates item repository (one archive, about once a week) from GitHub and reads it as a stream: only files named `items/<id>.json` up to 256 KB are parsed, ids are validated, and a damaged or cut-off archive is rejected as a whole. It stores only recipes, no personal data.
+
+**Investing feed (December 2026).** `/v1/range` is read-only JSON, premium keys only, with the same key check, rate limit and browser rule as `/v1/craft`. Its query values are reduced to fixed choices (mode `day` or `week`, days 1, 3, 7, 14 or 30) and nothing from the request reaches a file path. It is built from summaries of past sold auctions (`ValtrinData/range-days`, rebuilt from the sales history if deleted) and describes past prices only. The background job that makes the summaries is deliberately gentle (one day every 15 minutes, skipped when Java has under 250 MB free) and `rangeSummaries=false` stops it. The server also records hourly summaries of the public Bazaar (`ValtrinData/bazaar-history`). Neither holds any key, Discord account or other user data.
 
 **Flip Stats.** `/v1/stats` takes POST (from the mod, only when the player has turned sharing on), GET and DELETE (from the website), premium keys only. A POST is limited to 20 KB and 50 flips, every field is validated, and only time, item name, the item's rarity (one of a fixed list), coins paid and coins received are stored, in one text file per account named by a hash of the key label (kept until the player deletes it, newest 20,000 lines only). The mod never sends flips from before sharing was turned on, never follows redirects, and stops when the server says the key is not premium. DELETE removes the account's file.
 
@@ -95,20 +101,14 @@ Reviewed by the author with AI assistance; not audited by an outside party. Test
 - Server clock (23.10.0): `/v1/time` (GET, key needed) answers the server clock as a plain number, for `/flip ping` and `/flip timing` in the mod. It reads nothing from the request except the key and stores nothing. The mod keeps its timing measurements only on the player's computer (`ValtrinData/timing.tsv`, last 500).
 - Capacity: maximum sessions (default 300), one connection per key (a new one replaces the old), a bounded queue per connection (a client that stops reading is dropped), header count and request time limits.
 - Revoking a key stops new connections at once and ends an open one within 15 s.
-- Delays: premium keys get no delay only when `premiumEnabled=true`; otherwise they get the free delay, so nothing is given away before selling is allowed.
+- Delays: premium keys get no delay only when `premiumEnabled=true`; otherwise they get the free delay. Nothing has ever been sold. In December 2026 `premiumEnabled` is switched on and existing keys are set to premium for free until the New Year (the change is recorded so it can be undone); new keys made by Discord sign-in or invite code are still created as free.
 - The program runs as an ordinary user, listens on 127.0.0.1 and is meant to sit behind Caddy (automatic HTTPS). The service unit drops privileges (no new privileges, read-only home except the data folder).
 
 **Invite codes (/redeem).** The only page that does not need a key, so it is the main thing an outsider can reach. Codes have 80 random bits, are stored only as hashes, expire, have a use limit, and can only create FREE keys, never premium. Wrong codes count as failed attempts against the per-address limit, so guessing is not practical. Each address can make a few keys a day (default 5). The form accepts only a short POST with the form content type, names are restricted to letters, digits, dot, dash and underscore (so nothing can be injected into the page or the key file), the page sends a strict content-security policy and no-store caching, and the new key is shown once and never logged. Codes and key files are updated under a file lock so the admin commands and the running server cannot overwrite each other. Tested with 21 checks (wrong, odd, expired, reused, oversized and badly named requests; the daily cap; a taken name not using up a code).
 
 **Sign in with Discord.** Uses Discord's standard OAuth login (authorization code flow). The server never sees a Discord password. It requests only the `identify` scope (plus `guilds` when a server-membership check is turned on), reads the account id (and server list) once, then throws the token away; only the numeric id and the time of the last key are kept. A random one-use `state` value, also stored in an HttpOnly SameSite cookie, is checked on return, which blocks cross-site forgery and replay. The client secret is read from a file readable only by the server's user and is never logged or put in the settings file. Requests to Discord have time limits and size limits, redirects are not followed, and a failed or odd answer ends in a plain error page. One account gets one key; a second sign-in within an hour is refused (so a stolen browser session cannot churn keys), and after that it replaces the old key. Accounts younger than a set age (default 7 days) are refused. Tested against a pretend Discord with 18 checks (state mismatch, replay, missing cookie, cancelled login, too-new account, not in the server, bad code, hourly hold, key replacement).
 
-**Still open for the server.** (1) HTTPS needs a domain name; until then use it only on localhost or with a few trusted people over a tunnel. (2) The address limit trusts the proxy's `X-Forwarded-For` only when the request comes from this machine; if the port were ever exposed directly, an attacker could not fake it (a direct caller is not loopback) but would be limited by their own address. (3) A client that stops reading keeps one idle thread until the connection times out, though it no longer counts as a session. (4) Discord accounts are free to make, so the age check and server-membership check slow abuse but do not stop a determined person who owns several old accounts; a person who gets an invite code can pass it on while it has uses left, and one address can make several keys a day; abuse of a key is handled by revoking it, and a shared code can be cancelled with `invites revoke`. (5) Whether serving other players from Hypixel's public data is allowed under Hypixel's rules must be confirmed with Hypixel before inviting users, and selling needs their approval.
-
-## 8. Reporting a vulnerability
-
-If you find a security problem, please report it privately through **GitHub Security Advisories** on this repository (Security tab → Report a vulnerability) instead of opening a public issue. Include the version, what you did, and what happened. Please give time for a fix before sharing details publicly.
-
-*Valtrin is an independent project and is not affiliated with or endorsed by Hypixel Inc. or Mojang.*
+**Still open for the server.** (1) HTTPS needs a domain name; until then use it only on localhost or with a few trusted people over a tunnel. (2) The address limit trusts the proxy's `X-Forwarded-For` only when the request comes from this machine; if the port were ever exposed directly, an attacker could not fake it (a direct caller is not loopback) but would be limited by their own address. (3) A client that stops reading keeps one idle thread until the connection times out, though it no longer counts as a session. (4) Discord accounts are free to make, so the age check and server-membership check slow abuse but do not stop a determined person who owns several old accounts; a person who gets an invite code can pass it on while it has uses left, and one address can make several keys a day; abuse of a key is handled by revoking it, and a shared code can be cancelled with `invites revoke`. (5) Hypixel has not approved selling access to alerts, and its staff said a paid delay is not allowed and advised caution about relying on the alerts, so nothing is sold and premium is free. Whether serving other players from Hypixel's public data is fully within Hypixel's rules is not confirmed; anyone using the server does so at their own risk.
 
 **Plan roles on Discord (optional).** When configured, the server uses a bot token to add or remove a "Free Plan" / "Premium Plan" role. It is not a chat bot and reads no messages; the role feature itself uses only one-off web requests to add or remove a role. (The separate gateway connection that shows the bot as online, and the /auctions, /link and /notify commands, are described in sections 9 and 12.) The token lives in a file readable only by the server's user, is sent only to Discord in an Authorization header, and is never logged or put in the settings file. Only numeric ids that pass a strict check are placed in a request address; requests have time limits, redirects are not followed, at most 2 KB of an answer is read and it is only checked for Discord's "unknown role" code, and the server makes at most 60 requests per check, one every quarter second, and stops on a rate-limit answer. If the token is wrong or the permission is missing, only role-giving stops; keys and alerts are unaffected. Tested with a pretend Discord (role given at sign-in, premium swap, someone not in the server, cancelled key, token only in the Authorization header, off without a token).
 
@@ -123,6 +123,7 @@ This is the one place that lists what the Valtrin server (api.valtrin.app) keeps
 | Completed flips: time, item, rarity, coins paid and received | only if you turn on stats sharing (Premium only, off by default) | newest 20,000 lines | DELETE on the Flip Stats page |
 | Discord ID, Minecraft name you typed, DM on/off | only if you use `/link` (and `/notify`) in Discord | until `/unlink` | `/unlink` |
 | Auction listings and recent sales, in memory only | always, for `/auctions` | 36 hours, lost on restart | n/a |
+| Sold-auction history, hourly Bazaar summaries, daily price summaries | always (public Hypixel data, nothing about users) | sold auctions until a size limit is reached; the summaries until deleted | stop the server or delete the folders |
 
 `/link` is a self-declared name. It is not verified, and the bot says so. Alerts and prices use only Hypixel's public data. No Hypixel API key is used anywhere.
 
@@ -156,3 +157,19 @@ Reviewed by the author with AI assistance; not audited by an outside party. Scop
 **Known and accepted**
 - `/link` is a name the person types. Anyone can link a name that is not theirs and get DMs about that player's sales. Those sales are public data (the item, the price and the buyer), and the bot says the link is unverified. Proving ownership needs Hypixel's API.
 - "Sold recently" cannot tell whether a sale was claimed, and it starts empty after a restart.
+
+## 13. December 2026 server additions (Bazaar history, Investing page, free premium)
+
+Read through by the author with AI assistance; not audited by an outside party. Scope: `BazaarRecorder`, `RangeStats`, the `/v1/range` handler in `Api`, the `rangeSummaries` and `premiumEnabled` settings. The mod itself is unchanged.
+
+- `/v1/range` follows the same rules as `/v1/craft` (section 9): valid key, premium only, per-key limits, browser access only from `siteOrigin`. A free key gets `403`.
+- Summary and history files hold only item names, tiers, modifier text and prices. Summaries are written to a temporary file and swapped in, and over-long lines and oversized modifier text are skipped when they are read.
+- The Investing job is built so it cannot hold up alerts: lowest thread priority, one day at a time, a pause between files, and nothing runs when memory is short. An earlier version without those limits slowed a 1.6 GB server, which is why they exist. `rangeSummaries=false` removes the job entirely.
+- Free premium is a settings change plus converting key plans in `keys.tsv` under the same file lock the server uses. It adds no new network access.
+- Tests: see section 6. Beyond those tests this code has had only the author's reading, with AI help.
+
+## 14. Reporting a vulnerability
+
+If you find a security problem, please report it privately through **GitHub Security Advisories** on this repository (Security tab → Report a vulnerability) instead of opening a public issue. Include the version, what you did, and what happened. Please give time for a fix before sharing details publicly.
+
+*Valtrin is an independent project and is not affiliated with or endorsed by Hypixel Inc. or Mojang.*
